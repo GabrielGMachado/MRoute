@@ -1,0 +1,29 @@
+test "admin cadastra e qualquer pessoa vê" {
+  as admin
+  let p = POST /products { name: "Café", barcode: "7891000100103", price: 1890, stock: 5 } -> 201
+  POST /products { name: "Água", barcode: "4006381333931", price: 300 } -> 201
+  as nobody
+  let got = GET /products/{p.id} -> 200
+  expect got.price == 1890 && got.stock == 5
+  let list = GET /products?limit=1 -> 200
+  expect list.total == 2 && list.items[0].name == "Água"
+  let cheap = GET /products?maxPrice=1000&q=ág -> 200
+  expect cheap.items.map(p => p.name) == ["Água"]
+}
+
+test "código de barras é conferido em C" {
+  as admin
+  POST /products { name: "Café", barcode: "7891000100104", price: 1890 } -> 422 InvalidBarcode
+  POST /products { name: "Café", barcode: "789100010010X", price: 1890 } -> 400 ValidationFailed
+  POST /products { name: "Café", barcode: "7891000100103", price: 1890 } -> 201
+  POST /products { name: "Outro", barcode: "7891000100103", price: 990 } -> 409 BarcodeTaken
+}
+
+test "preço zero, estoque negativo e id torto não passam" {
+  as admin
+  POST /products { name: "Café", barcode: "7891000100103", price: 0 } -> 400 ValidationFailed
+  let p = POST /products { name: "Café", barcode: "7891000100103", price: 1890 } -> 201
+  PATCH /products/{p.id} { stock: -1 } -> 400 ValidationFailed
+  GET /products/123 -> 404 ProductNotFound
+  GET /products/{p.id}/nada -> 404 RouteNotFound
+}

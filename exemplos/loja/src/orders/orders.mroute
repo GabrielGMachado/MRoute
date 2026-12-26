@@ -1,0 +1,63 @@
+export entity Order owned by customerId {
+  customerId: id(users.User)
+  zip: string(8)
+  status: "pending" | "paid" | "canceled" = "pending"
+  total: money = 0
+  createdAt: time = now()
+
+  allow read: auth.role == "admin"
+}
+
+entity OrderItem {
+  orderId: id(Order) cascade
+  productId: id(catalog.Product)
+  quantity: int(1..100)
+  unitPrice: money(1..)
+
+  allow read: order.canRead
+  allow write: order.canWrite
+}
+
+type OrderDetail {
+  ...Order
+  items: [OrderItem]
+}
+
+// Tabela de frete por região e quantidade. Implementada em shipping.cpp.
+extern c fn shippingCost(zip: string, units: int) -> money
+
+route POST /orders
+  Order { zip, items: [{ productId: id(catalog.Product), quantity: OrderItem.quantity }](1..50) } if member -> 201 Order {
+  let order = Order.create({ zip: input.zip })
+  var total = shippingCost(input.zip, input.items.sum(i => i.quantity))
+  for item in input.items {
+    let product = catalog.reserve(item.productId, item.quantity)
+    OrderItem.create({ orderId: order.id, ...item, unitPrice: product.price })
+    total += product.price * item.quantity
+  }
+  return order.update({ total })
+}
+
+route GET /orders?{ status?: Order.status, ...page } if member -> 200 [Order]
+  = Order.list({ status: query.status }, { ...query, orderBy: createdAt.desc })
+
+route GET /orders/{order: Order} if member -> 200 OrderDetail
+  = { ...order, items: OrderItem.list({ orderId: order.id }, { limit: 50 }) }
+
+route POST /orders/{order: Order}/pay if member -> 200 Order {
+  if (order.status != "pending") fail 409 OrderNotPending
+  return order.update({ status: "paid" })
+}
+
+route POST /orders/{order: Order}/cancel if member -> 200 Order {
+  if (order.status != "pending") fail 409 OrderNotPending
+  for item in OrderItem.list({ orderId: order.id }, { limit: 50 }) {
+    catalog.restock(item.productId, item.quantity)
+  }
+  return order.update({ status: "canceled" })
+}
+
+route GET /admin/orders?{ status?: Order.status, ...page } if admin -> 200 [Order]
+  = Order.list({ status: query.status }, { ...query, orderBy: createdAt.desc })
+
+route GET /stats if public -> 200 { paidOrders: int } = { paidOrders: Order.all.count({ status: "paid" }) }

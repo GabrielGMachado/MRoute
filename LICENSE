@@ -1,0 +1,49 @@
+Licença de uso do MRoute (beta)
+Copyright (c) 2026 GabrielGMachado. Todos os direitos reservados, menos os que estão aqui.
+
+1. Você pode, de graça e para qualquer fim, inclusive comercial:
+   a) instalar e usar o MRoute, em quantas máquinas quiser, também em servidores de integração, contêineres e agentes de IA;
+   b) criar programas com ele, usar, vender e distribuir esses programas. O que você escreve em MRoute é seu, e o que o compilador
+      gera a partir disso também;
+   c) usar, mudar e distribuir a parte do MRoute que o compilador coloca dentro dos programas que gera (a pasta `build/`), junto
+      com esses programas;
+   d) copiar e mudar os exemplos, e copiar o manual e os guias para usar o MRoute ou ensinar alguém, ou uma IA, a usá-lo.
+
+2. Sem autorização por escrito, você não pode:
+   a) mudar o compilador, nem distribuir ou vender cópias dele, mudadas ou não, fora do que o item 1 permite;
+   b) desmontar o compilador para descobrir o código dele, a não ser onde a lei garante esse direito;
+   c) usar o nome MRoute para outro produto, ou de um jeito que pareça que o seu produto é feito ou aprovado por quem faz o MRoute.
+
+3. O MRoute é uma versão beta e vem como está, sem garantia nenhuma. Até onde a lei permite, quem o faz não responde por danos que
+   venham do uso dele. Não guarde nele dados reais de outras pessoas enquanto o aviso de beta estiver no README.
+
+4. Quem descumprir o item 2 perde esta licença. Versões futuras podem ter outra licença; a desta versão continua a mesma.
+
+5. O pacote traz partes da linguagem Go, de The Go Authors, com a licença delas, no arquivo LICENSE de cada parte (`go/LICENSE`,
+   dentro do pacote). Esta licença não muda nada nelas.
+
+------------------------------------------------------------------------------------------------------------------------------------
+
+MRoute license (beta). English translation; the Portuguese text above is the one that counts.
+Copyright (c) 2026 GabrielGMachado. All rights reserved, except those granted here.
+
+1. You may, free of charge and for any purpose, including commercial ones:
+   a) install and use MRoute on as many machines as you like, including CI servers, containers and AI agents;
+   b) create programs with it, and use, sell and distribute those programs. What you write in MRoute is yours, and so is what the
+      compiler generates from it;
+   c) use, change and distribute the part of MRoute that the compiler puts inside the programs it generates (the `build/` folder),
+      together with those programs;
+   d) copy and change the examples, and copy the manual and the guides in order to use MRoute or to teach a person, or an AI, to use it.
+
+2. Without written permission, you may not:
+   a) change the compiler, or distribute or sell copies of it, changed or not, beyond what item 1 allows;
+   b) take the compiler apart to find out its source code, except where the law grants that right;
+   c) use the name MRoute for another product, or in a way that suggests your product is made or endorsed by the makers of MRoute.
+
+3. MRoute is a beta version and comes as is, with no warranty of any kind. To the extent the law allows, its makers are not liable for
+   damages arising from its use. Do not store other people's real data in it while the beta notice is in the README.
+
+4. Whoever breaks item 2 loses this license. Future versions may have a different license; the one for this version stays the same.
+
+5. The package includes parts of the Go language, by The Go Authors, under their own license, in the LICENSE file of each part
+   (`go/LICENSE`, inside the package). This license changes nothing about them.

@@ -1,0 +1,70 @@
+export entity User {
+  username: string(1..60) unique public
+  email: email unique visible if id == auth.id
+  passwordHash: string secret
+  bio: string(..2000)? public
+  image: string(..2000)? public
+
+  allow read, create: public
+  allow update: id == auth.id
+}
+
+entity Follow {
+  followerId: id(User) = auth.id cascade
+  followedId: id(User) cascade
+  unique (followerId, followedId)
+  allow read, write: followerId == auth.id
+}
+
+type Profile of User { username, bio, image, following: bool = Follow.all.exists({ followerId: auth.id, followedId: id }) }
+type Session { user: { email: email, token: string, username: string, bio: string?, image: string? } }
+
+fn session(u: User) -> Session {
+  return { user: { ...reveal(u), token: issueToken(u.id, "member") } }
+}
+
+route POST /api/users { user: { username: User.username, email: email, password: string(8..200) } } if public -> 201 Session {
+  let u = input.user
+  return session(User.create({ username: u.username, email: u.email, passwordHash: hashPassword(u.password) }))
+}
+
+route POST /api/users/login { user: { email: email, password: string(1..200) } } if public -> 200 Session {
+  let u = User.all.find({ email: input.user.email }) else fail 401 InvalidCredentials
+  if (!checkPassword(input.user.password, u.passwordHash)) fail 401 InvalidCredentials
+  return session(u)
+}
+
+route GET /api/user -> 200 Session = session(User.get(auth.id))
+
+route PUT /api/user
+  { user: { username?: User.username, email?: email, password?: string(8..200), bio?: string(..2000)?, image?: string(..2000)? } } -> 200 Session {
+  let u = input.user
+  if (u.password != null) User.update(auth.id, { passwordHash: hashPassword(u.password) })
+  return session(User.update(auth.id, { username: u.username, email: u.email, bio: u.bio == "" ? null : u.bio, image: u.image == "" ? null : u.image }))
+}
+
+route GET /api/profiles/{profile: User.username} if public -> 200 { profile: Profile } = { profile }
+
+route POST /api/profiles/{profile: User.username}/follow -> 200 { profile: Profile } {
+  if (!Follow.readable.exists({ followedId: profile.id })) Follow.create({ followedId: profile.id })
+  return { profile }
+}
+
+route DELETE /api/profiles/{profile: User.username}/follow -> 200 { profile: Profile } {
+  Follow.deleteMany({ followedId: profile.id })
+  return { profile }
+}
+
+// { "errors": { "email": ["is invalid"] } }
+export fn shape(e: Failure) -> { errors: { [string]: [string] } } {
+  var errors: { [string]: [string] } = {}
+  for f in e.fields { errors[replace(f.field, /.*\./, "")] = [f.rule == "required" ? "can't be blank" : "is invalid"] }
+  if (e.code == "Unauthorized") errors.token = ["is missing"]
+  else if (e.code == "InvalidCredentials") errors.credentials = ["invalid"]
+  else if (len(e.fields) == 0) {
+    let m = match(e.code, /^(.*)(NotFound|Taken|Forbidden)$/)
+    let what = lower(m?.[1] ?? "server")
+    errors[what == "user" ? "profile" : what] = [m?.[2] == "NotFound" ? "not found" : m?.[2] == "Taken" ? "has already been taken" : "forbidden"]
+  }
+  return { errors }
+}

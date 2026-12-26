@@ -1,0 +1,21 @@
+# Publica no PyPI o pacote que está em dist/. Não usa senha nem token: o PyPI confia neste arquivo (trusted publishing).
+name: publicar
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Conferir o pacote antes de publicar
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          python -m venv /tmp/v && /tmp/v/bin/pip install --no-index dist/*.whl
+          cd /tmp && /tmp/v/bin/mroute new prova && cd prova && /tmp/v/bin/mroute test
+          rm -f "$GITHUB_WORKSPACE/dist/SHA256SUMS"
+      - uses: pypa/gh-action-pypi-publish@release/v1

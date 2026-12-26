@@ -1,0 +1,24 @@
+test "quem segue vê no feed, e só o autor muda" {
+  as nobody
+  let ana = POST /api/users { user: { username: "ana", email: "ana@x.com", password: "uma senha" } } -> 201
+  let bia = POST /api/users { user: { username: "bia", email: "bia@x.com", password: "uma senha" } } -> 201
+  POST /api/users { user: { username: "ana", email: "outra@x.com", password: "uma senha" } } -> 409 UsernameTaken
+  as ana.user.token
+  let a = POST /api/articles { article: { title: "Olá, Mundo!", description: "d", body: "b", tagList: ["um"] } } -> 201
+  expect a.article.slug == "olá-mundo-" && a.article.author.username == "ana"
+  as bia.user.token
+  expect (GET /api/articles/feed -> 200).articlesCount == 0
+  POST /api/profiles/ana/follow -> 200
+  let f = GET /api/articles/feed -> 200
+  expect f.articlesCount == 1 && f.articles[0].author.following
+  PUT /api/articles/{a.article.slug} { article: { body: "x" } } -> 403 ArticleForbidden
+  POST /api/articles/{a.article.slug}/favorite -> 200
+  expect (GET /api/articles?favorited=bia -> 200).articlesCount == 1
+  let c = POST /api/articles/{a.article.slug}/comments { comment: { body: "oi" } } -> 201
+  as ana.user.token
+  DELETE /api/articles/{a.article.slug}/comments/{c.comment.id} -> 403 CommentForbidden
+  let u = PUT /api/user { user: { bio: "", image: "https://x.com/a.png" } } -> 200
+  expect u.user.bio == null && u.user.image != null
+  expect (PUT /api/user { user: {} } -> 200).user.image != null
+  PUT /api/user { user: { email: null } } -> 422
+}

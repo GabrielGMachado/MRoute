@@ -1,0 +1,40 @@
+test "cadastro, login e perfil" {
+  let s = POST /signup { name: "Ana", email: "ana@exemplo.com", password: "uma senha boa" } -> 201
+  expect s.user.role == "member"
+  POST /login { email: "ana@exemplo.com", password: "senha errada" } -> 401 InvalidCredentials
+  POST /login { email: "ninguem@exemplo.com", password: "uma senha boa" } -> 401 InvalidCredentials
+  POST /login { email: "ANA@exemplo.com", password: "uma senha boa" } -> 200
+  GET /me -> 401 Unauthorized
+  as s.user
+  let me = GET /me -> 200
+  expect me.name == "Ana"
+}
+
+test "e-mail repetido é recusado, com maiúscula ou sem" {
+  POST /signup { name: "Ana", email: "ana@exemplo.com", password: "uma senha boa" } -> 201
+  POST /signup { name: "Outra", email: "Ana@Exemplo.com", password: "outra senha" } -> 409 EmailTaken
+  as admin
+  POST /users { name: "Outra", email: "ana@exemplo.com" } -> 409 EmailTaken
+}
+
+test "só admin cria usuários, e a conta nasce sem senha" {
+  POST /users { name: "Bia", email: "bia@exemplo.com" } -> 401
+  as member
+  POST /users { name: "Bia", email: "bia@exemplo.com" } -> 403 Forbidden
+  as admin
+  let bia = POST /users { name: "Bia", email: "bia@exemplo.com" } -> 201
+  POST /login { email: "bia@exemplo.com", password: "qualquer" } -> 401 InvalidCredentials
+  let all = GET /users?role=member -> 200
+  expect all.items.any(u => u.id == bia.id)
+}
+
+test "trocar o e-mail respeita quem já usa" {
+  let ana = person("Ana")
+  let bia = person("Bia")
+  as ana
+  PATCH /me { email: bia.email } -> 409 EmailTaken
+  let me = PATCH /me { name: "Ana Maria" } -> 200
+  expect me.name == "Ana Maria" && me.email == ana.email
+  PATCH /me { nome: "x" } -> 400 ValidationFailed
+  PATCH /me { name: null } -> 400 ValidationFailed
+}

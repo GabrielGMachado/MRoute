@@ -1,0 +1,41 @@
+// Quem compra e quem administra: cadastro, login e perfil.
+
+export entity User {
+  name: string(1..80)
+  email: email unique
+  // Vazio quando a conta foi criada por um admin e ainda não tem senha.
+  passwordHash: string? secret
+  role: Role = "member"
+  createdAt: time = now()
+
+  allow read, update: id == auth.id
+  allow read, write: auth.role == "admin"
+  allow create: public
+}
+
+type Session {
+  token: string
+  user: User
+}
+
+route POST /signup User { name, email, password: string(8..200) } if public -> 201 Session {
+  rate: 20/minute
+  let user = User.create({ name: input.name, email: input.email, passwordHash: hashPassword(input.password) })
+  return { token: issueToken(user.id, user.role), user }
+}
+
+route POST /login { email: email, password: string(1..200) } if public -> 200 Session {
+  rate: 20/minute
+  let user = User.all.find({ email: input.email }) else fail 401 InvalidCredentials
+  if (!checkPassword(input.password, user.passwordHash ?? "")) fail 401 InvalidCredentials
+  return { token: issueToken(user.id, user.role), user: reveal(user) }
+}
+
+route GET /me -> 200 User = User.get(auth.id)
+
+route PATCH /me User { name?, email? } -> 200 User = User.update(auth.id, input)
+
+route POST /users User { name, email } if admin -> 201 User = User.create(input)
+
+route GET /users?{ role?: Role, ...page } if admin -> 200 { items: [User], total: int }
+  = User.page({ role: query.role }, { ...query, orderBy: createdAt.desc })

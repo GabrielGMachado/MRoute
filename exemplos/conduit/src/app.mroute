@@ -1,0 +1,9 @@
+app conduit {
+  roles: [member]
+  identity: blog.User
+  database: postgres
+  scheme: Token
+  validation: 422
+  errors: blog.shape(error)
+  cors: any
+}

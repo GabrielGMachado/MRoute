@@ -1,0 +1,102 @@
+entity Article {
+  slug: string(1..300) unique
+  title: string(1..200)
+  description: string(1..2000)
+  body: string(1..100000)
+  tagList: [string(1..50)](..50) = []
+  authorId: id(User) = auth.id
+  createdAt: time = now()
+  updatedAt: time = now() onUpdate
+
+  allow read: public
+  allow create: authenticated
+  allow update, delete: authorId == auth.id
+}
+
+entity Favorite {
+  articleId: id(Article) cascade
+  userId: id(User) = auth.id cascade
+  unique (articleId, userId)
+  allow read, write: userId == auth.id
+}
+
+entity Comment {
+  number: int = autoincrement() unique
+  articleId: id(Article) cascade
+  authorId: id(User) = auth.id
+  body: string(1..5000)
+  createdAt: time = now()
+  updatedAt: time = now() onUpdate
+
+  allow read: public
+  allow create: authenticated
+  allow delete: authorId == auth.id
+}
+
+type Card of Article {
+  slug, title, description, tagList, createdAt, updatedAt
+  favorited: bool = Favorite.all.exists({ articleId: id, userId: auth.id })
+  favoritesCount: int = Favorite.all.count({ articleId: id })
+  author: Profile = author
+}
+type ArticleView of Article { ...Card, body }
+type CommentView of Comment { id: int = number, body, createdAt, updatedAt, author: Profile = author }
+
+type NewArticle { title: Article.title, description: Article.description, body: Article.body, tagList: Article.tagList = [] }
+
+fn freeSlug(title: string) -> string(1..300) {
+  let base = slice(replace(lower(title), /[^\p{L}\p{N}]+/, "-"), 0, 200)
+  return base == "" || Article.all.exists({ slug: base }) ? `${base}-${randomCode()}` : base
+}
+
+route GET /api/articles?{ tag?: string, author?: string, favorited?: string, ...page }
+  if public -> 200 { articles: [Card], articlesCount: int }
+  = Article.page(a => a.tagList.includes(query.tag) && a.author.username == query.author
+    && Favorite.all.exists(f => f.articleId == a.id && f.user.username == query.favorited), { ...query, orderBy: createdAt.desc })
+
+route GET /api/articles/feed?{ ...page } -> 200 { articles: [Card], articlesCount: int }
+  = Article.page(a => Follow.all.exists({ followerId: auth.id, followedId: a.authorId }), { ...query, orderBy: createdAt.desc })
+
+route POST /api/articles { article: NewArticle } -> 201 { article: ArticleView } {
+  let a = input.article
+  return { article: Article.create({ ...a, slug: freeSlug(a.title) }) }
+}
+
+route GET /api/articles/{article: Article.slug} if public -> 200 { article: ArticleView } = { article }
+
+route PUT /api/articles/{article: Article.slug}
+  { article: { title?: Article.title, description?: Article.description, body?: Article.body, tagList?: Article.tagList } } -> 200 { article: ArticleView } {
+  if (!article.canUpdate) fail 403 ArticleForbidden
+  let a = input.article
+  if (a.title != null && a.title != article.title) article.update({ slug: freeSlug(a.title) })
+  return { article: article.update(a) }
+}
+
+route DELETE /api/articles/{article: Article.slug} -> 204 {
+  if (!article.canDelete) fail 403 ArticleForbidden
+  article.delete()
+}
+
+route POST /api/articles/{article: Article.slug}/favorite -> 200 { article: ArticleView } {
+  if (!Favorite.readable.exists({ articleId: article.id })) Favorite.create({ articleId: article.id })
+  return { article }
+}
+
+route DELETE /api/articles/{article: Article.slug}/favorite -> 200 { article: ArticleView } {
+  Favorite.deleteMany({ articleId: article.id })
+  return { article }
+}
+
+route GET /api/articles/{article: Article.slug}/comments if public -> 200 { comments: [CommentView] }
+  = { comments: Comment.list({ articleId: article.id }, { orderBy: createdAt.desc }) }
+
+route POST /api/articles/{article: Article.slug}/comments { comment: { body: Comment.body } } -> 201 { comment: CommentView }
+  = { comment: Comment.create({ articleId: article.id, body: input.comment.body }) }
+
+route DELETE /api/articles/{article: Article.slug}/comments/{comment: Comment.number} -> 204 {
+  if (!comment.canDelete) fail 403 CommentForbidden
+  comment.delete()
+}
+
+route GET /api/tags if public -> 200 { tags: [string] }
+  = { tags: Article.list({}, { limit: 1000, orderBy: createdAt.desc }).map(a => a.tagList).flat().unique() }

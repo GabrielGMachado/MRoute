@@ -1,0 +1,5 @@
+app loja {
+  roles: [admin, member]
+  identity: users.User
+  database: postgres
+}

@@ -1,0 +1,40 @@
+// Produtos e estoque. Só este módulo mexe no estoque.
+
+export entity Product {
+  name: string(1..120)
+  barcode: string(13, /^[0-9]+$/) unique
+  price: money(1..)
+  stock: int = 0
+  createdAt: time = now()
+
+  require stock >= 0 else 409 OutOfStock
+}
+
+// Confere o dígito do código de barras. Implementada em barcode.c.
+extern c fn validBarcode(code: string) -> bool
+
+route GET /products?{ q?: string(1..80), maxPrice?: Product.price, ...page } if public -> 200 { items: [Product], total: int }
+  = Product.page(p => search(p.name, query.q) && p.price <= query.maxPrice, { ...query, orderBy: name.asc })
+
+route GET /products/{product: Product} if public -> 200 Product = product
+
+route POST /products Product { name, barcode, price, stock: int(0..) = 0 } if admin -> 201 Product {
+  if (!validBarcode(input.barcode)) fail 422 InvalidBarcode
+  return Product.create(input)
+}
+
+route PATCH /products/{product: Product} Product { name?, price?, stock?: int(0..) } if admin -> 200 Product = product.update(input)
+
+route DELETE /products/{product: Product} if admin -> 204 = product.delete()
+
+// Tira do estoque e devolve o produto. Dois pedidos ao mesmo tempo não vendem
+// a mesma unidade: a regra `require` vale no fim de cada transação.
+export fn reserve(id: id(Product), quantity: int(1..100)) -> Product {
+  let product = Product.get(id)
+  return product.update({ stock: product.stock - quantity })
+}
+
+export fn restock(id: id(Product), quantity: int(1..100)) {
+  let product = Product.get(id)
+  product.update({ stock: product.stock + quantity })
+}

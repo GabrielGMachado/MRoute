@@ -1,0 +1,84 @@
+test "comprar baixa o estoque e soma o frete" {
+  as admin
+  let p = POST /products { name: "Café", barcode: "7891000100103", price: 1000, stock: 5 } -> 201
+  as member
+  // 3 x R$ 10,00, mais frete do CEP 0: R$ 12,00 e R$ 1,50 por unidade extra.
+  let o = POST /orders { zip: "01310100", items: [{ productId: p.id, quantity: 3 }] } -> 201
+  expect o.total == 4500
+  let left = GET /products/{p.id} -> 200
+  expect left.stock == 2
+  let d = GET /orders/{o.id} -> 200
+  expect d.items.length == 1 && d.items.all(i => i.unitPrice == 1000)
+}
+
+test "sem estoque, nada é gravado" {
+  as admin
+  let a = POST /products { name: "A", barcode: "7891000100103", price: 1000, stock: 10 } -> 201
+  let b = POST /products { name: "B", barcode: "4006381333931", price: 500, stock: 1 } -> 201
+  as member
+  // O primeiro item tem estoque; o segundo não. O primeiro precisa voltar.
+  POST /orders { zip: "01310100", items: [{ productId: a.id, quantity: 4 }, { productId: b.id, quantity: 2 }] } -> 409 OutOfStock
+  let still = GET /products/{a.id} -> 200
+  expect still.stock == 10
+  let mine = GET /orders -> 200
+  expect mine.length == 0
+}
+
+test "doze pessoas disputam cinco unidades" {
+  as admin
+  let p = POST /products { name: "Café", barcode: "7891000100103", price: 1000, stock: 5 } -> 201
+  as member
+  together 12 POST /orders { zip: "01310100", items: [{ productId: p.id, quantity: 1 }] } -> 201: 5, 409: 7
+  let left = GET /products/{p.id} -> 200
+  expect left.stock == 0
+}
+
+test "ninguém vê nem paga o pedido de outra pessoa" {
+  let ana = person("Ana")
+  let bia = person("Bia")
+  as admin
+  let p = POST /products { name: "Café", barcode: "7891000100103", price: 1000, stock: 5 } -> 201
+  as ana
+  let o = POST /orders { zip: "01310100", items: [{ productId: p.id, quantity: 1 }] } -> 201
+  expect o.customerId == ana.id
+  as bia
+  GET /orders/{o.id} -> 404 OrderNotFound
+  POST /orders/{o.id}/pay -> 404 OrderNotFound
+  let hers = GET /orders -> 200
+  expect hers == []
+  GET /admin/orders -> 403 Forbidden
+  as admin
+  let all = GET /admin/orders -> 200
+  expect all.length == 1
+}
+
+test "pagar uma vez só; cancelar devolve o estoque" {
+  as admin
+  let p = POST /products { name: "Café", barcode: "7891000100103", price: 1000, stock: 5 } -> 201
+  as member
+  let x = POST /orders { zip: "01310100", items: [{ productId: p.id, quantity: 2 }] } -> 201
+  let y = POST /orders { zip: "01310100", items: [{ productId: p.id, quantity: 1 }] } -> 201
+  POST /orders/{x.id}/pay -> 200
+  POST /orders/{x.id}/pay -> 409 OrderNotPending
+  POST /orders/{x.id}/cancel -> 409 OrderNotPending
+  POST /orders/{y.id}/cancel -> 200
+  let left = GET /products/{p.id} -> 200
+  expect left.stock == 3
+  let paid = GET /orders?status=paid -> 200
+  expect paid.length == 1
+  as nobody
+  let stats = GET /stats -> 200
+  expect stats.paidOrders == 1
+}
+
+test "produto vendido não pode ser apagado" {
+  as admin
+  let p = POST /products { name: "Café", barcode: "7891000100103", price: 1000, stock: 5 } -> 201
+  let q = POST /products { name: "Chá", barcode: "4006381333931", price: 800, stock: 5 } -> 201
+  as member
+  POST /orders { zip: "01310100", items: [{ productId: p.id, quantity: 1 }] } -> 201
+  as admin
+  DELETE /products/{p.id} -> 409 InUse
+  DELETE /products/{q.id} -> 204
+  DELETE /products/{q.id} -> 404 ProductNotFound
+}
