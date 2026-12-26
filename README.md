@@ -2,7 +2,7 @@
 
 Uma linguagem para APIs, feita para uma IA escrever e o compilador conferir. Você escreve arquivos `.mroute`; sai um servidor em Go, um programa só.
 
-> **Beta.** Não guarde nela dados reais de outras pessoas. Dezesseis buscas por furos já acharam e fecharam mais de 70 problemas graves, a última ainda achou dois, e falta uma auditoria feita por pessoas.
+> **Beta.** Não guarde nela dados reais de outras pessoas. Dezenove buscas por furos já acharam e fecharam mais de 75 problemas graves, a última ainda achou dois, e falta uma auditoria feita por pessoas.
 
 ```
 entity Task {
@@ -35,6 +35,10 @@ mroute test                   # confere tudo, explica os erros e roda os testes
 mroute run                    # http://localhost:8080, e uma página para experimentar em /docs
 ```
 
+## Pôr no ar
+
+`mroute build` gera um programa só, que fala com um Postgres. [guia/publicar.md](guia/publicar.md) traz o `Dockerfile` e o `fly.toml` prontos: o contêiner foi testado, a Fly ainda não.
+
 ## Para uma IA
 
 Cole isto em um chat que tenha um terminal Linux, com o pedido da sua API embaixo:
@@ -53,7 +57,7 @@ Dez IAs pequenas, que nunca tinham visto a linguagem, escreveram juntas um siste
 | | |
 | --- | --- |
 | [MANUAL.md](MANUAL.md) | o guia, o mesmo que `mroute new` põe no projeto como `AGENTS.md` |
-| [guia/](guia) | um arquivo por assunto: HTTP, tarefas, arquivos, tempo real, regras, testes |
+| [guia/](guia) | um arquivo por assunto: HTTP, tarefas, arquivos, tempo real, regras, testes, pôr no ar |
 | [exemplos/](exemplos) | projetos que compilam e passam nos testes |
 | [dist/](dist) | o pacote publicado no PyPI, com a soma de conferência |
 

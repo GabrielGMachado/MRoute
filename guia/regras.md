@@ -53,7 +53,12 @@ forbid update: over(self)                        // em regras, `self` é o regis
   `forbid update: status == "paid" else 409 AlreadyPaid`.
 - O que se escolheu ao pedir vale com o que se aprovou: se a regra olha `plan: "pro"` e `status: "active"` juntos, quem pagou o `"basic"` não troca o `plan`
   depois, mesmo que o pagamento esteja em outra entidade. Troca enquanto uma pessoa ainda vai aprovar; e, com um pagamento, voltando a situação na mesma gravação: `sub.update({ plan: input.plan, status:
-  "pending" })`.
+  "pending" })`. Com dois sins, o primeiro já prende o que ela escolheu.
+- Trocar o curso, ou a casa do plano, antes de pagar é aceito. Por isso o webhook confere o que foi pago: `if (input.amount != sub.plan.price) fail 409 WrongAmount`.
+- O valor de uma conta também: se o saque olha `Refund.sum(amount, { status: "ok" })`, ou `Limit.find({ status: "ok" })?.amount ?? 0`, o `amount` já aprovado não aumenta. Antes de
+  aprovado, muda. Em um acordo de duas pessoas, trocar a pessoa que já disse sim pede o sim de novo: `update({ guarantorId, guarantorOk: false })`.
+- Moderação: se só a rota de quem manda põe `removed: true`, a autora não o tira, nem por uma rota aberta a ela: 403. Por isso o `PATCH` da autora não recebe `removed`; se recebe, a
+  linguagem não sabe quem escondeu, e avisa (`HIDE_UNDONE`). Se ela também arquiva o que é seu, são dois campos: `archived`, dela, e `removed`, da moderação.
 - Se o registro aponta para o pagamento, um pagamento só serve a um: `paymentId: id(Payment) unique`. Sem isso, quem pagou uma vez usa o mesmo em outro.
 - O que foi aprovado em um lugar não vai junto para outro: quem pagou um curso não troca o `courseId` da matrícula com o `paid` ligado, nem quem recebeu a oferta
   para a cozinha troca a `area` para "finance" antes de aceitar. Troca voltando a situação na mesma gravação: `update({ courseId, paid: false })`. E quem foi banido não
@@ -64,7 +69,7 @@ forbid update: over(self)                        // em regras, `self` é o regis
   auth.id`, ou não pode apagar, não escolhe o `managerId`: 403, também com o próprio id. E não leva a tarefa a um projeto seu se lá passaria a vê-la
   mais, ou a apagá-la. Para poder: a rota diz quem é (`update({ managerId: auth.id })`), ou escreve o campo junto (`update({ managerId, note: "" })`), ou
   confere e grava com `.all.update`. Passar algo adiante, com a troca escrita na rota (`idea.update({ ownerId:
-  user.id })`), pede só que quem chama pudesse criar um igual para si; em `update(input)`, com o dono vindo no corpo, vale o `allow create` com o novo dono. Para tirar do lugar antigo basta `allow
+  user.id })`), basta que ele seja de quem chama, que ela pudesse criar um igual para si e que as regras só usem o dono para dizer quem ele é; com um papel, um convite ou um `writable if` no meio, 403, e a rota que já conferiu grava com `.all.update`; em `update(input)`, com o dono vindo no corpo, vale o `allow create` com o novo dono. Para tirar do lugar antigo basta `allow
   update`: se isso só cabe a quem pode apagar, a rota pede `task.canDelete`.
 - Uma recusa da rota que vem antes de gravar pela regra, como `if (post.publishedAt != null) fail 409 AlreadyPublished` e depois `post.update(...)`, só chega a
   quem a linha de `allow update` deixaria: os outros recebem 403, sem saber em que situação o registro está. 404, 401 e 403 escritos na rota ficam como estão.
@@ -86,8 +91,8 @@ forbid update: over(self)                        // em regras, `self` é o regis
   como em `!p.author.suspended`, não compila (`FILTER_HIDDEN`): a mensagem mostra as saídas.
 - Apagar o registro apontado por um `id(X)` leva junto os de `cascade` e solta os de `setNull`. O `forbid delete` dos que
   iriam junto e o `require` dos que ficariam sem a ligação valem também aí: quem apaga recebe o erro deles (403, em um `forbid` sem `else`).
-  `setNull` não olha `forbid update`. Um `forbid delete` que só olha o registro de cima (`forbid delete: board.closed`, no cartão) não segura a cascata quando quem
-  apaga o quadro também pode mudá-lo e é por essa regra que ele se fecha: se quadro fechado não se apaga, diga em Board. Se quem fecha é um papel, outra pessoa ou
-  o servidor, como em `forbid delete: invoice.paid`, a cascata para.
+  `setNull` não olha `forbid update`. Um `forbid delete` que só olha o registro de cima (`forbid delete: board.closed`, no cartão) não segura a cascata quando só
+  uma pessoa muda e apaga o quadro (`allow write: ownerId == auth.id`): foi ela quem o fechou. Se quadro fechado não se apaga, diga em Board. Se mais alguém, um papel ou o
+  servidor pode ter fechado, a cascata para; para ela passar, a rota apaga antes, com `Card.all.deleteMany({ boardId: board.id })`.
 - `require` que olha outro registro (`require order.status == "open" else 409 OrderClosed`) vale em toda gravação deste, e não nas
   do outro: se ela conta filhos (`capacity >= Ticket.all.count({ eventId: id })`), escreva também em Ticket, com `event.capacity`.
