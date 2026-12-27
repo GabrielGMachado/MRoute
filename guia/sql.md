@@ -27,6 +27,8 @@ route GET /wallets/{wallet: Wallet}/days?{ since: date } -> 200 [{ day: date, to
   e `column "y"`, os nomes que você deu. Não escreva `public.` na frente: os testes rodam em um espaço à parte.
 - Precisa de `database: postgres`, e os testes que passam por ela, de `mroute test --postgres postgres://...`. Nos testes, e ao subir, o servidor confere cada uma com o banco: coluna que
   falta ou de outro tipo aparece ali, e não na primeira chamada.
+- Em uma rota que só lê, escreva uma busca por linha, na ordem em que se pensa: as que não dependem uma da outra vão ao banco na mesma viagem, sozinhas, todas do mesmo instante. O que vem
+  depois de um `if` que sai, ou de um 401, 403 ou 404, espera por ele. A mesma `sql fn`, com os mesmos valores, na mesma chamada, é perguntada uma vez só, a não ser que use `random()` ou o relógio.
 
 **O que o banco recusa sozinho**, em um gatilho (`raise exception 'plan_limit'`) ou em uma `constraint`, vira uma resposta com `raises`, no bloco `app`; sem isso, é 500:
 
