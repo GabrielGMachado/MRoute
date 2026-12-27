@@ -61,6 +61,8 @@ Em outra prova, com quatro pedidos cheios de detalhes de protocolo, a 3.1 **perd
 - Um Postgres que já existe, também do Supabase, com a pessoa e as tabelas ligadas à chave dela.
 - Reserva mais pagamento, tudo ou nada: `wait cobra(x) else fail 502 fora`.
 
+**Beta 2 (27/12):** conserta um erro que passava calado: `lista.last()` e `lista[-1]` davam sempre nulo, e agora dão o último item. Se você usa a 3.1 ou a 3.2 beta 1, atualize. Também compila uma `fn` que pode falhar com um `while` antes do `return`, que antes parava na hora de gerar o servidor.
+
 ## O que tem aqui
 
 | | |
