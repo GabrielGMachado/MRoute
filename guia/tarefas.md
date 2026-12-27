@@ -52,8 +52,46 @@ route POST /bookings Booking { courtId, startsAt: time } -> 201 Booking {
 }
 ```
 
+Tudo ou nada na mesma chamada: a rota reserva, a tarefa chama o outro serviço, e o `else` dela devolve o que foi reservado.
+
+```mroute src/tickets.mroute
+entity Show { seats: int(0..), allow read: public, allow read, write: admin }
+
+entity Ticket {
+  showId: id(Show)
+  userId: id(User) = auth.id
+  status: "new" | "waiting" = "new"
+  link: url?
+  allow create: userId == auth.id
+  allow read: userId == auth.id && status != "new"        // enquanto não deu certo, ninguém vê
+}
+
+job ask(ticket: Ticket) {
+  retry: 0                                                // uma vez só: quem chamou está esperando
+  let r = fetch(`${env.PAY_URL}/v1/links`, { method: "POST", body: { reference: ticket.id } }) else fail 502 PayDown
+  if (!r.ok) fail 502 PayDown
+  let link = parseUrl(r.json.link as string ?? "") else fail 502 PayDown
+  ticket.update({ status: "waiting", link })
+} else {
+  let show = Show.all.get(ticket.showId)
+  Show.all.update(show.id, { seats: show.seats + 1 })
+  ticket.delete()
+}
+
+route POST /shows Show { seats } if admin -> 201 Show = Show.create(input)
+
+route POST /shows/{show: Show}/tickets -> 201 Ticket {
+  if (show.seats < 1) fail 409 SoldOut
+  Show.all.update(show.id, { seats: show.seats - 1 })
+  let ticket = Ticket.create({ showId: show.id })
+  wait ask(ticket) else fail 502 PayDown                  // `else`: a tarefa desistiu, e já desfez
+  return ticket                                           // como a tarefa o deixou
+}
+```
+
+- `every: start` roda cada vez que o servidor liga, antes de ele atender: `if (!User.all.exists({ role: "admin" })) User.all.create({ ... })`.
 - `later x(...)` põe na fila junto com o que a rota gravou: se ela falhar, a tarefa não existe. `later x(...) in minutes(5)`, `later x(...) at instante`.
-- `wait x(...)` fica no corpo da rota, fora de `if` e de laço, e depois dele a rota só lê e responde.
+- `wait x(...)` fica no corpo da rota, fora de `if` e de laço, e depois dele a rota só lê e responde. Ele espera 15 s: com `else`, deixe o `timeout` da chamada abaixo disso (o normal é 10 s).
 - Os parâmetros são registros, ids, textos, números, objetos; um id que veio do cliente é conferido contra quem chama, como em um campo.
 - Em uma tarefa não há `auth`, e as regras `allow` e `forbid` não valem: é o servidor. `require` e `unique` valem. Nas buscas, `.all`.
 - Por isso, se ela muda ou apaga o registro que recebe, ou cria algo ligado a ele, a rota confere quem pede: `route DELETE /posts/{post: Post} if post.canDelete -> 202 { later purge(post) }`. Não é

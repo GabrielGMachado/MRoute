@@ -2,7 +2,7 @@
 
 Uma linguagem para APIs, feita para uma IA escrever e o compilador conferir. Você escreve arquivos `.mroute`; sai um servidor em Go, um programa só.
 
-> **Beta.** Não guarde nela dados reais de outras pessoas. Dezenove buscas por furos já acharam e fecharam mais de 75 problemas graves, a última ainda achou dois, e falta uma auditoria feita por pessoas.
+> **Beta.** Não guarde nela dados reais de outras pessoas. Vinte buscas por furos já acharam e fecharam mais de 75 problemas graves, a última ainda achou dois, e falta uma auditoria feita por pessoas.
 
 ```
 entity Task {
@@ -51,6 +51,15 @@ Escreva src/api.mroute e rode `mroute test` até passar. No fim, me mande a past
 ## O que já foi medido
 
 Dez IAs pequenas, que nunca tinham visto a linguagem, escreveram juntas um sistema de 514 rotas: 718 de 723 conferências escondidas certas na primeira entrega. Outras vinte, que nunca tinham visto o sistema, fizeram uma mudança cada uma em até cinco minutos: 20 de 20 certas, sem quebrar o que já havia. A linguagem, os pedidos e a prova são de quem a fez, e a prova teve três erros corrigidos depois de ver as respostas; sem isso, seriam 709 e 18.
+
+Em outra prova, com quatro pedidos cheios de detalhes de protocolo, a 3.1 **perdeu**: 157 conferências certas de 256, contra 243 do FastAPI e 245 do TypeScript, escritos por IAs iguais. A 3.2 foi feita para fechar essa diferença, e ainda não foi medida de novo com pedidos novos.
+
+## O que mudou na 3.2 beta
+
+- Cada pedido diz o seu protocolo: nomes dos erros (`codes`), uma função antes de tudo (`before`), limite de corpo, sessão em um cabeçalho seu, cookies estritos.
+- `sql fn`: uma consulta escrita à mão, que só lê e é conferida com o banco ao subir; `raises`: o que um gatilho do banco recusa vira resposta.
+- Um Postgres que já existe, também do Supabase, com a pessoa e as tabelas ligadas à chave dela.
+- Reserva mais pagamento, tudo ou nada: `wait cobra(x) else fail 502 fora`.
 
 ## O que tem aqui
 

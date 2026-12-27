@@ -6,6 +6,8 @@
 - Cada chamada diz o status e, se quiser, o erro: `POST /tasks {} -> 400 ValidationFailed`. Com `let x = GET ... -> 200`, `x` tem o tipo da resposta; dentro de uma
   conta, use parênteses: `expect (GET /tasks -> 200).total == 0`. O corpo e o caminho aceitam contas:
   `POST /events { startsAt: now() + hours(25) } -> 201`, `GET /report?from={today()}&city={"São Paulo"} -> 200`.
+  De um JSON solto, como o corpo que um serviço recebeu, `text(sent[0].body.key)` ou `sent[0].body.key as string`. Os cookies que a API manda voltam sozinhos nas chamadas seguintes.
+  Em um erro, `let e = POST /x {} -> 409`, `e` é o corpo: `expect e.error.missing[0] == "a"`.
   Para um id que não existe, um UUID qualquer: `GET /tasks/0190a5d4-0000-7000-8000-000000000000 -> 404`.
 - `expect` recebe um bool e, na falha, mostra os valores. Respostas se comparam inteiras: `expect b == a`, `expect l.tasks == [a, b]`,
   `expect c == { ...a, status: "done" }`. Em um teste não precisa de `?.` nem `??`.

@@ -21,7 +21,8 @@ route POST /ask { question: string(1..2000) } -> 200 { answer: string } {
 - Opções: `method`, `headers`, `query`, `body` (objeto ou lista vira JSON; texto e arquivo vão como estão), `form` (formulário, com arquivos também), `timeout`
   (10 s), `cache` (vale para uma pergunta igual, com os mesmos cabeçalhos), `safe`. A resposta: `r.status`, `r.ok`, `r.json`, `r.text`, `r.headers["x-total"]`, `r.file` (para guardar uma foto, por exemplo).
 - Um GET cabe em qualquer rota ou função. Um POST que só pergunta, como o de um modelo de IA ou de uma busca, leva `safe: true`. O que cobra, cria ou manda
-  algo vai em uma tarefa: `mroute guide tarefas`.
+  algo vai em uma tarefa: `mroute guide tarefas`. Se o pedido quer a resposta do outro serviço na mesma chamada, e nada guardado quando ele falha,
+  é `wait x(...) else fail 502 Nome`, que está lá. Não use `safe: true` nisso: com gente disputando o mesmo registro, a rota começa de novo e a chamada sai outra vez.
 - O que se põe no endereço, `https://x.com/users/${nome}`, já sai codificado. Um endereço que veio de fora precisa do tipo `url`, e fora do `mroute run`
   não alcança a rede interna (`FETCH_INSIDE=10.1.0.0/16` abre uma): guardar o endereço dá certo, e a chamada é como se ninguém respondesse.
 - O que quem chama pode não ver só vai para um endereço escrito no código, ou em `env`; para outro, como o de `input`, pede `reveal(...)`. Um `secret` também vai para o dono dele, com o

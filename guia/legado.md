@@ -59,6 +59,9 @@ entity Visit table "visits" {
 }
 ```
 
+No Supabase, tudo aponta para `auth.users`, que é de outro dono: o `import` liga as tabelas à sua `profiles`, que tem a mesma chave. O que um gatilho recusa vira resposta com `raises`, e uma
+consulta que as buscas não dizem se escreve em SQL: `mroute guide sql`.
+
 `id: int` e `id: string(..40)` servem também em um projeto novo, quando o pedido quer ids assim. `mroute test --postgres URL` testa em uma cópia vazia das
 tabelas de verdade. Outro programa pode gravar ao mesmo tempo, mas os `require` e `unique ... when` só valem para o que passa pela MRoute.
 

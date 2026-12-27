@@ -8,6 +8,7 @@
   for um dia); `a - b > minutes(5)`; quantos dias entre dois, `floor((b - a) / days(1))`. Partes, também em um filtro: `year(d)`, `month(d)` (1 a 12), `day(d)`,
   `weekday(d)` (domingo é 0), `hour(t)`, `minute(t)`. O dia e a hora são os do `timezone` do app, `timezone: "America/Sao_Paulo"`; sem ele, UTC. Para uma pessoa ler,
   `format(t, "dd/MM/yyyy HH:mm")`; em um `select`, `month: format(createdAt, "yyyy-MM")`.
+- Uma duração em número: `ceil((x - now()) / seconds(1))` são os segundos que faltam. Um código que ninguém adivinha: `randomCode()`, de 22 letras, ou `randomCode(40)`.
 - Texto: `` `${a} b` ``, `len`, `lower`, `upper`, `trim`, `contains`, `search`, `startsWith`, `endsWith`, `replace`, `split`, `slice(s, 0, 10)`, `slice(s, -4)` (as últimas), `repeat(s, 3)`, `padStart(s, 3, "0")`,
   `text(x)` (de um objeto, o JSON), `urlEncode(s)`, `parseJson(s)`, `sha256(s)`, `hmac(segredo, s)`, `base64(s)`, `fromBase64(s)`, `uuid()`. Com um padrão: `matches(s, /^a/i)`,
   `replace(lower(titulo), /[^a-z0-9]+/, "-")` (todas as vezes), `split(s, /,\s*/)`, e `let m = match(s, /(\d+) (.*)/)`, nulo ou a lista com tudo o que casou, `m[0]`, e cada grupo, `m[1]`.

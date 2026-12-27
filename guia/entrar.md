@@ -8,10 +8,11 @@ app exemplo {
   identity: User
   database: postgres
   session: cookie                               // quem entra por GET /login/google sai com a sessão em um cookie
-  env: { GOOGLE_ID: string = "id", GOOGLE_SECRET: secret, AUTH0_API: string = "https://api.exemplo.com", HOOK_SECRET: secret }
+  env: { GOOGLE_ID: string = "id", GOOGLE_SECRET: secret, AUTH0_API: string = "https://api.exemplo.com", HOOK_SECRET: secret, PORTAL_KEY: secret }
   providers: {
     google: { id: env.GOOGLE_ID, secret: env.GOOGLE_SECRET }           // também microsoft, github, ou qualquer nome com `issuer`
     auth0: { issuer: "https://x.auth0.com/", audience: env.AUTH0_API }  // os tokens que ele emite valem em Authorization
+    portal: { secret: env.PORTAL_KEY, audience: "obras", subject: "email" }   // um sistema da própria empresa, que assina com uma chave que você também tem (HS256)
   }
   enter: enter                                  // acha, ou cria, a pessoa daqui
   keys: ApiKey.hash                             // chaves de API, em X-API-Key ou em Authorization
@@ -67,7 +68,13 @@ route POST /charges Charge { amount } if public -> 201 Charge {
 }
 ```
 
+- Uma sessão que dá para listar e encerrar é uma chave: uma entidade com o `hash`, em `keys`, e no login `cookie("sid", key, days(30))` ou `return { token: key }`. Ela vale onde
+  `session: cookie("sid")` ou `session: header("X-Session")` disser, e apagar o registro encerra. Quem confere é o servidor, antes de olhar o corpo.
+- O que o token diz a mais está em `auth.claims`, no corpo das rotas: `if (!(auth.claims?.staff as bool ?? false)) fail 403 staff_only`; em `enter`, em `who.claims`. Nos testes, `as portal { email: "ana@x.com", staff: true }`.
+- **Supabase**, Firebase, Clerk e outros que cuidam do cadastro: `supabase: { issuer: "https://REF.supabase.co/auth/v1", audience: "authenticated" }`. Se o id que ele dá é o mesmo da sua tabela de pessoas,
+  `fn enter(who: Claims) -> Profile { return Profile.all.find({ id: who.userId }) else fail 401 unauthorized }`: `who.userId` é o `sub` como id, e nulo se não tem a forma de um.
+- Em `portal`, só `secret` é obrigatório, e o nome da variável é o que o pedido der. `subject` é o campo do token que diz quem é a pessoa, se não for `sub`, e vira `who.id`.
 - `GET /login/google?next=/painel` manda a pessoa ao provedor e a traz de volta a `next` (com `?error=...`, se não deu). Em produção, `PUBLIC_URL` diz o endereço da API; cadastre
   lá `PUBLIC_URL/login/google/callback`. Um aplicativo que já tem o token do provedor o troca com `verifyToken(google, input.idToken)`, nulo se não vale.
-- Chamada sem assinatura, com ela errada ou velha, é 401 `InvalidSignature`. Para um evento que chega duas vezes, `once: input.id`.
+- O formato da Stripe em outro cabeçalho: `signed("Pay-Signature", stripe, env.PAY_KEY)`. Chamada sem assinatura, com ela errada ou velha, é 401 `InvalidSignature`. Para um evento que chega duas vezes, `once: input.id`.
 - Nos testes: `as google { email: "ana@x.com", name: "Ana" }`; as chamadas a rotas `signed` já vão assinadas, a não ser quando se espera 401.
