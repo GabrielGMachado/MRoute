@@ -23,6 +23,8 @@
 - A função de uma lista é uma conta, `x => x.a * 2`, usa a posição, `(x, i) => i + 1`, ou tem passos, `x => { let y = ...; if (y > 3) return 0; return y }`. Ela pode olhar
   o banco: escreva do jeito direto, e o servidor busca de uma vez para a lista inteira,
   `options.map(o => { text: o.text, votes: Vote.all.count({ optionId: o.id }), who: Vote.all.list({ optionId: o.id }).map(v => v.user.name) })`.
+- Um laço, ou um `map`, que só cria registros de uma entidade grava todos de uma vez, no fim, e milhares custam quase o mesmo que um. Se ele também buscar, mudar ou chamar uma `extern fn`,
+  vai um por um: faça essas contas antes, em outra lista.
 - Senha e token: `hashPassword(senha)`, `checkPassword(senha, hash)` (com hash nulo, é falso) e `issueToken(id, papel)`, um JWT que vai em `Authorization: Bearer` e vale 12 horas (`tokenHours: 8`, no
   `app`). Um login recusado demora o mesmo com e-mail que existe ou não. Um token que se procura depois, como o de trocar a senha, guarda-se com `hashKey(token)`:
   `Reset.all.find({ hash: hashKey(input.token) }) else fail 400 BadToken`.
